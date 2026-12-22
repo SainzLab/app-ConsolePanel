@@ -1,0 +1,28 @@
+services:
+  console-panel:
+    build: .
+    image: proxmox-micro-panel:latest
+    container_name: proxmox-micro-panel
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+    ports:
+      - "127.0.0.1:${PORT:-3000}:${PORT:-3000}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

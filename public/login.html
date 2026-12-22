@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Login · Console Panel · Sainzlab</title>
+  <link rel="icon" type="image/png" href="/image/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/image/logo-128.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            mono: ['ui-monospace', 'SFMono-Regular', 'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background: #121214; }
+    #captchaBox svg { display: block; max-width: 100%; height: 100%; width: auto; }
+  </style>
+</head>
+<body class="min-h-[100dvh] bg-[#121214] text-zinc-200 antialiased flex flex-col items-center justify-center py-6">
+
+  <div class="w-full max-w-md mx-4 px-4 sm:px-0">
+    <div class="flex flex-col items-center text-center mb-6">
+      <h1 class="text-white text-lg font-semibold tracking-tight">Console Panel</h1>
+      <p class="text-zinc-500 text-xs font-mono mt-0.5">Proxmox Out-of-Band Access</p>
+    </div>
+
+    <div class="rounded-xl border border-zinc-800 bg-[#18181b] shadow-2xl p-5 sm:p-6">
+      <div id="errorBox" class="hidden mb-4 rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2.5 text-xs text-red-300 flex items-start gap-2">
+        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5 text-red-400"></i>
+        <span id="errorText" class="break-words"></span>
+      </div>
+
+      <form id="loginForm" class="space-y-4" novalidate>
+        <div>
+          <label for="username" class="block text-xs font-medium text-zinc-400 mb-1.5">Username</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="username" name="username" type="text" autocomplete="username" required autofocus
+              placeholder="admin"
+              class="w-full h-10 pl-9 pr-3 rounded-md bg-[#121214] border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-orange-500/70 focus:ring-1 focus:ring-orange-500/40" />
+          </div>
+        </div>
+
+        <div>
+          <label for="password" class="block text-xs font-medium text-zinc-400 mb-1.5">Password</label>
+          <div class="relative">
+            <i data-lucide="lock" class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="password" name="password" type="password" autocomplete="current-password" required
+              placeholder="••••••••••••"
+              class="w-full h-10 pl-9 pr-10 rounded-md bg-[#121214] border border-zinc-800 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-orange-500/70 focus:ring-1 focus:ring-orange-500/40" />
+            <button id="togglePwd" type="button" title="Tampilkan / sembunyikan password"
+              class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 inline-flex items-center justify-center rounded text-zinc-500 hover:text-zinc-200 transition">
+              <i id="togglePwdIcon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="captcha" class="block text-xs font-medium text-zinc-400 mb-1.5">Verifikasi CAPTCHA</label>
+          <div class="flex items-center gap-2 mb-2 min-w-0">
+            <div id="captchaBox"
+              class="flex-1 min-w-0 h-[46px] rounded-md border border-zinc-800 bg-[#121214] overflow-hidden flex items-center justify-center select-none px-1">
+              <span class="text-xs font-mono text-zinc-600">Memuat CAPTCHA...</span>
+            </div>
+            <button id="refreshCaptcha" type="button" title="Muat ulang CAPTCHA"
+              class="h-[46px] w-[46px] shrink-0 inline-flex items-center justify-center rounded-md border border-zinc-700 bg-[#121214] text-zinc-300 hover:bg-zinc-800 hover:text-white active:scale-95 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <input id="captcha" name="captcha" type="text" autocomplete="off" spellcheck="false" required maxlength="8"
+            placeholder="Ketik kode pada gambar"
+            class="w-full h-10 px-3 rounded-md bg-[#121214] border border-zinc-800 text-sm font-mono tracking-widest text-zinc-100 placeholder-zinc-600 placeholder:font-sans placeholder:tracking-normal focus:outline-none focus:border-orange-500/70 focus:ring-1 focus:ring-orange-500/40" />
+        </div>
+
+        <button id="submitBtn" type="submit"
+          class="w-full h-10 inline-flex items-center justify-center gap-2 rounded-md bg-orange-500 hover:bg-orange-400 disabled:opacity-60 disabled:cursor-wait text-white text-sm font-semibold transition shadow-lg shadow-orange-500/10">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span id="submitText">Masuk</span>
+        </button>
+      </form>
+    </div>
+
+    <p class="text-center text-xs text-zinc-600 mt-5">
+      &copy; <span id="year"></span> Sainzlab &middot; Out-of-Band Console
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        form: $('loginForm'),
+        username: $('username'),
+        password: $('password'),
+        togglePwd: $('togglePwd'),
+        captchaBox: $('captchaBox'),
+        refreshCaptcha: $('refreshCaptcha'),
+        captcha: $('captcha'),
+        submitBtn: $('submitBtn'),
+        submitText: $('submitText'),
+        errorBox: $('errorBox'),
+        errorText: $('errorText'),
+      };
+
+      let currentCaptchaId = '';
+      let loadingCaptcha = false;
+      let submitting = false;
+
+      $('year').textContent = new Date().getFullYear();
+
+      function icons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function showError(msg) {
+        els.errorText.textContent = msg;
+        els.errorBox.classList.remove('hidden');
+      }
+
+      function clearError() {
+        els.errorBox.classList.add('hidden');
+        els.errorText.textContent = '';
+      }
+
+      async function loadCaptcha() {
+        if (loadingCaptcha) return;
+        loadingCaptcha = true;
+        els.refreshCaptcha.disabled = true;
+        els.captchaBox.innerHTML = '<span class="text-xs font-mono text-zinc-500">Memuat...</span>';
+        try {
+          const res = await fetch('/api/auth/captcha', {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          if (!res.ok) throw new Error('Gagal memuat CAPTCHA');
+          const data = await res.json();
+          currentCaptchaId = data.captchaId || '';
+          els.captchaBox.innerHTML = data.svg || '';
+          els.captcha.value = '';
+        } catch (err) {
+          els.captchaBox.innerHTML = '<span class="text-xs text-red-400">Gagal memuat</span>';
+          showError(err.message || 'Gagal memuat CAPTCHA.');
+        } finally {
+          loadingCaptcha = false;
+          els.refreshCaptcha.disabled = false;
+        }
+      }
+
+      els.togglePwd.addEventListener('click', () => {
+        const showing = els.password.type === 'text';
+        els.password.type = showing ? 'password' : 'text';
+        els.togglePwd.innerHTML = `<i data-lucide="${showing ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>`;
+        icons();
+        els.password.focus();
+      });
+
+      els.refreshCaptcha.addEventListener('click', () => {
+        clearError();
+        loadCaptcha();
+        els.captcha.focus();
+      });
+
+      els.form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (submitting) return;
+        clearError();
+
+        const username = els.username.value.trim();
+        const password = els.password.value;
+        const captcha = els.captcha.value.trim();
+
+        if (!username || !password) {
+          showError('Username dan password wajib diisi.');
+          return;
+        }
+        if (!captcha) {
+          showError('Kode CAPTCHA wajib diisi.');
+          els.captcha.focus();
+          return;
+        }
+
+        submitting = true;
+        els.submitBtn.disabled = true;
+        els.submitText.textContent = 'Memverifikasi...';
+
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            cache: 'no-store',
+            body: JSON.stringify({
+              username,
+              password,
+              captcha,
+              captchaId: currentCaptchaId,
+            }),
+          });
+          let body = null;
+          try { body = await res.json(); } catch (_) { /* noop */ }
+
+          if (!res.ok) {
+            showError((body && body.error) || `Login gagal (HTTP ${res.status})`);
+            // CAPTCHA bersifat one-time use, selalu muat ulang setelah percobaan gagal
+            if (!body || body.code !== 'RATE_LIMITED') {
+              await loadCaptcha();
+            }
+            if (body && (body.code === 'INVALID_CAPTCHA' || body.code === 'CAPTCHA_EXPIRED')) {
+              els.captcha.focus();
+            } else {
+              els.password.select();
+            }
+            return;
+          }
+
+          window.location.href = '/';
+        } catch (err) {
+          showError('Tidak dapat terhubung ke server.');
+          await loadCaptcha();
+        } finally {
+          submitting = false;
+          els.submitBtn.disabled = false;
+          els.submitText.textContent = 'Masuk';
+        }
+      });
+
+      icons();
+      loadCaptcha();
+    })();
+  </script>
+</body>
+</html>

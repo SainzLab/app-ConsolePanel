@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Console · Sainzlab</title>
+  <link rel="icon" type="image/png" href="/image/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/image/logo-128.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            mono: ['ui-monospace', 'SFMono-Regular', 'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    html, body {
+      height: 100%;
+      background: #000;
+      overscroll-behavior: none;
+    }
+    #screen, #screen > div, #screen canvas {
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+    #screen > div { background: #000 !important; }
+    #screen canvas { image-rendering: auto; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden bg-black text-zinc-200 antialiased">
+
+  <header class="h-14 bg-[#18181b] border-b border-zinc-800 px-3 md:px-4 flex items-center justify-between shrink-0 gap-2 md:gap-4 relative z-30">
+    <div class="flex items-center gap-2.5 md:gap-3 min-w-0">
+      <a href="/" title="Kembali ke dashboard" class="shrink-0">
+        <img src="/image/logo-128.png" alt="Sainzlab" class="h-8 md:h-9 w-auto select-none" draggable="false" />
+      </a>
+      <div class="leading-tight min-w-0">
+        <h1 id="consoleTitle" class="text-white font-bold text-xs md:text-sm truncate max-w-[130px] sm:max-w-[200px] md:max-w-none">Console</h1>
+        <p id="consoleSubtitle" class="text-zinc-400 text-[11px] md:text-xs font-mono truncate max-w-[130px] sm:max-w-[200px] md:max-w-none">memuat...</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+      <button id="btnShutdown" title="Shutdown (ACPI / graceful)"
+        class="hidden md:inline-flex h-8 px-3 items-center gap-1.5 rounded-md border border-zinc-700 text-xs font-medium text-zinc-200 hover:border-red-500/60 hover:text-red-400 hover:bg-red-500/10 transition">
+        <i data-lucide="power-off" class="w-4 h-4"></i><span class="hidden lg:inline">Shutdown</span>
+      </button>
+      <button id="btnReboot" title="Reboot"
+        class="hidden md:inline-flex h-8 px-3 items-center gap-1.5 rounded-md border border-zinc-700 text-xs font-medium text-zinc-200 hover:border-amber-500/60 hover:text-amber-400 hover:bg-amber-500/10 transition">
+        <i data-lucide="rotate-ccw" class="w-4 h-4"></i><span class="hidden lg:inline">Reboot</span>
+      </button>
+      <button id="btnStop" title="Force stop (hard power off)"
+        class="hidden md:inline-flex h-8 px-3 items-center gap-1.5 rounded-md border border-zinc-700 text-xs font-medium text-zinc-200 hover:border-red-500/70 hover:text-red-400 hover:bg-red-500/10 transition">
+        <i data-lucide="zap" class="w-4 h-4"></i><span class="hidden lg:inline">Force stop</span>
+      </button>
+
+      <span id="mobileStatusBadge" title="Connecting..."
+        class="md:hidden h-9 px-2 inline-flex items-center justify-center rounded-md border border-zinc-800 bg-[#121214]">
+        <span id="mobileStatusDot" class="w-2.5 h-2.5 rounded-full bg-yellow-500 animate-pulse"></span>
+      </span>
+
+      <span id="statusPill"
+        class="hidden md:inline-flex h-7 px-3 items-center gap-1.5 rounded-full border text-xs font-bold bg-yellow-50 text-yellow-700 border-yellow-500">
+        <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-yellow-500 animate-pulse"></span>
+        <span id="statusText">Connecting...</span>
+      </span>
+
+      <button id="btnPaste" title="Paste teks / perintah ke console" disabled
+        class="h-9 w-9 md:h-8 md:w-auto md:px-3 inline-flex items-center justify-center gap-1.5 rounded-md border border-zinc-700 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
+        <i data-lucide="clipboard-paste" class="w-4 h-4"></i><span class="hidden md:inline">Paste</span>
+      </button>
+
+      <button id="btnCAD" title="Kirim Ctrl+Alt+Del"
+        class="hidden md:inline-flex h-8 px-3 items-center gap-1.5 rounded-md border border-zinc-700 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
+        <i data-lucide="keyboard" class="w-4 h-4"></i><span class="hidden lg:inline">Ctrl+Alt+Del</span>
+      </button>
+      <button id="btnReconnect" title="Reconnect (minta tiket VNC baru)"
+        class="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white transition">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+      </button>
+
+      <div class="relative md:hidden">
+        <button id="btnMobileMenu" type="button" title="Menu Aksi" aria-expanded="false"
+          class="h-9 w-9 inline-flex items-center justify-center rounded-md border border-zinc-700 text-zinc-200 hover:bg-zinc-800 transition">
+          <i data-lucide="more-vertical" class="w-4 h-4"></i>
+        </button>
+
+        <div id="mobileMenu"
+          class="hidden absolute right-0 top-11 w-52 rounded-xl border border-zinc-700 bg-[#18181b] shadow-2xl py-1.5 z-50 text-xs">
+          <button id="mBtnZoom" type="button"
+            class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-zinc-200 hover:bg-zinc-800 transition">
+            <span class="inline-flex items-center gap-2"><i data-lucide="zoom-in" class="w-4 h-4 text-orange-400"></i>Mode Zoom</span>
+            <span id="mZoomLabel" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">Fit</span>
+          </button>
+          <button id="mBtnReconnect" type="button"
+            class="w-full px-3.5 py-2.5 flex items-center gap-2 text-zinc-200 hover:bg-zinc-800 transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4 text-zinc-400"></i>Reconnect
+          </button>
+          <button id="mBtnCAD" type="button"
+            class="w-full px-3.5 py-2.5 flex items-center gap-2 text-zinc-200 hover:bg-zinc-800 disabled:opacity-40 transition">
+            <i data-lucide="keyboard" class="w-4 h-4 text-zinc-400"></i>Ctrl+Alt+Del
+          </button>
+          <div class="my-1 border-t border-zinc-800"></div>
+          <button id="mBtnShutdown" type="button"
+            class="w-full px-3.5 py-2.5 flex items-center gap-2 text-zinc-200 hover:bg-red-500/10 hover:text-red-400 transition">
+            <i data-lucide="power-off" class="w-4 h-4"></i>Shutdown
+          </button>
+          <button id="mBtnReboot" type="button"
+            class="w-full px-3.5 py-2.5 flex items-center gap-2 text-zinc-200 hover:bg-amber-500/10 hover:text-amber-400 transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>Reboot
+          </button>
+          <button id="mBtnStop" type="button"
+            class="w-full px-3.5 py-2.5 flex items-center gap-2 text-red-400 hover:bg-red-500/10 transition">
+            <i data-lucide="zap" class="w-4 h-4"></i>Force stop
+          </button>
+        </div>
+      </div>
+
+      <button id="btnClose" title="Tutup console"
+        class="h-9 w-9 md:h-8 md:w-8 inline-flex items-center justify-center rounded-md border border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <main id="consoleMain" class="flex-1 min-h-0 bg-black relative flex items-center justify-center overflow-hidden">
+    <div id="screen" class="absolute inset-0"></div>
+
+    <input id="mobileKbdBridge" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+      aria-label="Mobile keyboard input"
+      class="fixed -left-[9999px] top-0 w-px h-px opacity-0 pointer-events-none" />
+
+    <div id="overlay" class="absolute inset-0 z-10 flex items-center justify-center bg-black/80">
+      <div class="flex flex-col items-center gap-4 text-center px-6">
+        <div id="overlayIconWrap" class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
+          <i id="overlayIcon" data-lucide="loader-2" class="w-6 h-6 text-zinc-400 animate-spin"></i>
+        </div>
+        <div>
+          <p id="overlayTitle" class="text-white font-semibold">Menghubungkan ke console...</p>
+          <p id="overlayText" class="text-zinc-500 text-xs font-mono mt-1 max-w-md break-words">Meminta tiket VNC dari Proxmox</p>
+        </div>
+        <div id="overlayActions" class="hidden flex items-center gap-2">
+          <button id="overlayStart"
+            class="hidden h-9 px-4 inline-flex items-center gap-2 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition">
+            <i data-lucide="play" class="w-4 h-4"></i>Start
+          </button>
+          <button id="overlayReconnect"
+            class="h-9 px-4 inline-flex items-center gap-2 rounded-md bg-orange-500 hover:bg-orange-400 text-white text-sm font-medium transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>Reconnect
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="mobileKeysBar"
+    class="md:hidden shrink-0 bg-[#18181b] border-t border-zinc-800 px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap select-none no-scrollbar">
+    <button id="mkKeyboard" type="button" title="Buka keyboard HP"
+      class="h-9 px-3 shrink-0 inline-flex items-center justify-center gap-1 rounded-md bg-orange-500/15 border border-orange-500/40 text-orange-400 text-xs font-semibold active:scale-95 transition">
+      <i data-lucide="keyboard" class="w-4 h-4"></i>
+    </button>
+    <button type="button" data-key="esc"
+      class="mk-key h-9 px-3 shrink-0 rounded-md border border-zinc-700 bg-[#121214] text-xs font-mono font-semibold text-zinc-200 active:bg-zinc-700 active:scale-95 transition">ESC</button>
+    <button type="button" data-key="tab"
+      class="mk-key h-9 px-3 shrink-0 rounded-md border border-zinc-700 bg-[#121214] text-xs font-mono font-semibold text-zinc-200 active:bg-zinc-700 active:scale-95 transition">TAB</button>
+    <button id="mkCtrl" type="button" data-mod="ctrl" aria-pressed="false"
+      class="mk-mod h-9 px-3 shrink-0 rounded-md border border-zinc-700 bg-[#121214] text-xs font-mono font-semibold text-zinc-200 active:scale-95 transition">CTRL</button>
+    <button type="button" data-key="ctrl-c"
+      class="mk-key h-9 px-2.5 shrink-0 rounded-md border border-red-900/60 bg-red-950/30 text-xs font-mono font-semibold text-red-300 active:bg-red-900/50 active:scale-95 transition">^C</button>
+    <button id="mkAlt" type="button" data-mod="alt" aria-pressed="false"
+      class="mk-mod h-9 px-3 shrink-0 rounded-md border border-zinc-700 bg-[#121214] text-xs font-mono font-semibold text-zinc-200 active:scale-95 transition">ALT</button>
+    <span class="w-px h-5 bg-zinc-800 shrink-0"></span>
+    <button type="button" data-key="left" title="Panah Kiri"
+      class="mk-key h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-md border border-zinc-700 bg-[#121214] text-sm font-mono text-zinc-200 active:bg-zinc-700 active:scale-95 transition">&larr;</button>
+    <button type="button" data-key="up" title="Panah Atas"
+      class="mk-key h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-md border border-zinc-700 bg-[#121214] text-sm font-mono text-zinc-200 active:bg-zinc-700 active:scale-95 transition">&uarr;</button>
+    <button type="button" data-key="down" title="Panah Bawah"
+      class="mk-key h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-md border border-zinc-700 bg-[#121214] text-sm font-mono text-zinc-200 active:bg-zinc-700 active:scale-95 transition">&darr;</button>
+    <button type="button" data-key="right" title="Panah Kanan"
+      class="mk-key h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-md border border-zinc-700 bg-[#121214] text-sm font-mono text-zinc-200 active:bg-zinc-700 active:scale-95 transition">&rarr;</button>
+  </div>
+
+  <div id="modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-sm rounded-xl border border-zinc-800 bg-[#18181b] shadow-2xl">
+      <div class="p-5 flex items-start gap-3">
+        <div id="modalIconWrap" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-red-500/10 text-red-400">
+          <i id="modalIcon" data-lucide="power-off" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="modalTitle" class="text-white font-semibold">Konfirmasi</h3>
+          <p id="modalText" class="text-sm text-zinc-400 mt-1"></p>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-zinc-800 flex justify-end gap-2">
+        <button id="modalCancel" class="h-9 px-4 rounded-md border border-zinc-700 text-sm text-zinc-300 hover:bg-zinc-800">Batal</button>
+        <button id="modalOk" class="h-9 px-4 rounded-md bg-red-600 hover:bg-red-500 text-sm text-white font-medium">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pasteModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/70 p-4">
+    <div class="w-full max-w-lg rounded-xl border border-zinc-700 bg-[#18181b] shadow-2xl">
+      <div class="px-4 md:px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-400 flex items-center justify-center shrink-0">
+            <i data-lucide="clipboard-paste" class="w-4 h-4"></i>
+          </div>
+          <div class="leading-tight min-w-0">
+            <h3 class="text-white text-sm font-semibold truncate">Paste Text ke Console</h3>
+            <p class="text-[11px] text-zinc-500 truncate">Mengetik otomatis karakter per karakter</p>
+          </div>
+        </div>
+        <button id="pasteClose" type="button" title="Tutup"
+          class="w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-4 md:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <label for="pasteInput" class="text-xs font-medium text-zinc-400">
+            Teks / Perintah <span id="pasteCount" class="font-mono text-zinc-500 ml-1">(0)</span>
+          </label>
+          <button id="pasteReadClip" type="button"
+            class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-[#121214] text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white transition shrink-0">
+            <i data-lucide="clipboard" class="w-3.5 h-3.5"></i>
+            <span>Baca Clipboard</span>
+          </button>
+        </div>
+
+        <textarea id="pasteInput" rows="5" spellcheck="false" autocomplete="off"
+          placeholder="Tekan Ctrl+V atau tempel teks/perintah di sini..."
+          class="w-full rounded-lg bg-[#121214] border border-zinc-800 p-3 text-xs font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-orange-500/70 focus:ring-1 focus:ring-orange-500/40 resize-y"></textarea>
+
+        <div id="pasteNewlineWarn" class="hidden rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-400"></i>
+          <span>Teks mengandung baris baru (<code class="font-mono">Enter</code>). Setiap baris akan langsung dieksekusi di terminal.</span>
+        </div>
+
+        <div id="pasteProgress" class="hidden rounded-lg border border-zinc-800 bg-[#121214] px-3 py-2 text-xs font-mono text-orange-400 flex items-center gap-2">
+          <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin shrink-0"></i>
+          <span id="pasteProgressText">Mengetik...</span>
+        </div>
+      </div>
+
+      <div class="px-4 md:px-5 py-3 border-t border-zinc-800 flex items-center justify-between gap-2">
+        <span class="text-[11px] text-zinc-500 font-mono hidden sm:inline">Ctrl+Enter untuk kirim</span>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="pasteCancel" type="button"
+            class="h-9 px-4 rounded-md border border-zinc-700 text-sm text-zinc-300 hover:bg-zinc-800 transition">Batal</button>
+          <button id="pasteStop" type="button"
+            class="hidden h-9 px-4 inline-flex items-center gap-1.5 rounded-md bg-red-600 hover:bg-red-500 text-sm text-white font-medium transition">
+            <i data-lucide="square" class="w-3.5 h-3.5"></i>Stop
+          </button>
+          <button id="pasteSend" type="button"
+            class="h-9 px-4 inline-flex items-center gap-1.5 rounded-md bg-orange-500 hover:bg-orange-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm text-white font-semibold transition">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>Kirim ke Console
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="fixed bottom-16 md:bottom-4 right-4 z-50 flex flex-col gap-2 items-end pointer-events-none"></div>
+
+  <script type="module" src="/js/console.js"></script>
+</body>
+</html>

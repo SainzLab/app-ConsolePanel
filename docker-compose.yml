@@ -17,10 +17,11 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    stop_grace_period: 5s
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 256M
     logging:
       driver: json-file
       options:

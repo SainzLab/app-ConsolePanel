@@ -5,6 +5,7 @@ const NODE = decodeURIComponent(parts[1] || '');
 const TYPE = parts[2] || '';
 const VMID = parts[3] || '';
 const IS_QEMU = TYPE === 'qemu';
+const IS_NODE = TYPE === 'node';
 const API_BASE = `${encodeURIComponent(NODE)}/${TYPE}/${VMID}`;
 
 const $ = (id) => document.getElementById(id);
@@ -268,10 +269,11 @@ async function loadGuestInfo() {
     const info = await api('GET', `/api/status/${API_BASE}`);
     guestName = info.name || guestName;
     els.subtitle.textContent = guestName;
-    document.title = `${guestName} · ${IS_QEMU ? 'VPS' : 'LXC'} Console · Sainzlab`;
+    const roleLabel = IS_NODE ? 'Host Shell' : `${IS_QEMU ? 'VPS' : 'LXC'} Console`;
+    document.title = `${guestName} · ${roleLabel} · Sainzlab`;
     return info;
   } catch (err) {
-    els.subtitle.textContent = `${TYPE}/${VMID} @ ${NODE}`;
+    els.subtitle.textContent = IS_NODE ? NODE : `${TYPE}/${VMID} @ ${NODE}`;
     toast(`Gagal membaca status: ${err.message}`, 'error');
     return null;
   }
@@ -290,12 +292,12 @@ async function connect({ checkStatus = true } = {}) {
     if (checkStatus) {
       const info = await loadGuestInfo();
       if (seq !== connectSeq) return;
-      if (info && info.status !== 'running') {
+      if (info && info.status !== 'running' && info.status !== 'online') {
         setStatus('disconnected');
         overlayDisconnected(
-          `${IS_QEMU ? 'VM' : 'Container'} tidak berjalan`,
-          `Status saat ini: ${info.status}. Nyalakan terlebih dahulu untuk membuka console.`,
-          { start: true }
+          `${IS_NODE ? 'Host' : (IS_QEMU ? 'VM' : 'Container')} tidak berjalan`,
+          `Status saat ini: ${info.status}. ${IS_NODE ? 'Periksa status node Proxmox.' : 'Nyalakan terlebih dahulu untuk membuka console.'}`,
+          { start: !IS_NODE }
         );
         return;
       }
@@ -712,19 +714,24 @@ async function sendTextToConsole(rawText) {
 }
 
 function init() {
-  if (!['qemu', 'lxc'].includes(TYPE) || !/^\d+$/.test(VMID) || !NODE) {
+  if (!['qemu', 'lxc', 'node'].includes(TYPE) || !/^\d+$/.test(VMID) || !NODE) {
     els.title.textContent = 'Console';
     els.subtitle.textContent = 'URL tidak valid';
     setStatus('disconnected');
-    overlayDisconnected('URL console tidak valid', 'Format: /console/:node/:type(qemu|lxc)/:vmid');
+    overlayDisconnected('URL console tidak valid', 'Format: /console/:node/:type(qemu|lxc|node)/:vmid');
     return;
   }
 
-  els.title.textContent = IS_QEMU ? 'VPS Console' : 'LXC Console';
-  els.subtitle.textContent = `${TYPE}/${VMID} @ ${NODE}`;
+  els.title.textContent = IS_NODE ? 'Host Shell' : (IS_QEMU ? 'VPS Console' : 'LXC Console');
+  els.subtitle.textContent = IS_NODE ? NODE : `${TYPE}/${VMID} @ ${NODE}`;
   if (!IS_QEMU) {
     els.btnCAD.classList.add('hidden');
     if (els.mBtnCAD) els.mBtnCAD.classList.add('hidden');
+  }
+  if (IS_NODE) {
+    [els.btnShutdown, els.btnReboot, els.btnStop, els.mBtnShutdown, els.mBtnReboot, els.mBtnStop]
+      .filter(Boolean)
+      .forEach((el) => el.classList.add('hidden'));
   }
 
   els.btnShutdown.addEventListener('click', () => power('shutdown'));

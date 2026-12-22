@@ -98,7 +98,7 @@ const pveAgent = PVE_IS_HTTPS
   : new http.Agent({ keepAlive: false });
 
 const POWER_ACTIONS = new Set(['start', 'shutdown', 'reboot', 'stop']);
-const GUEST_TYPES = new Set(['qemu', 'lxc']);
+const GUEST_TYPES = new Set(['qemu', 'lxc', 'node']);
 const NODE_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,62})$/;
 const VMID_RE = /^\d{1,9}$/;
 
@@ -352,7 +352,7 @@ function pveRequest(method, apiPath, params) {
 function validateGuest(req, res) {
   const { node, type, vmid } = req.params;
   if (!NODE_RE.test(node || '')) { res.status(400).json({ error: 'Nama node tidak valid' }); return false; }
-  if (!GUEST_TYPES.has(type)) { res.status(400).json({ error: 'Tipe harus qemu atau lxc' }); return false; }
+  if (!GUEST_TYPES.has(type)) { res.status(400).json({ error: 'Tipe harus qemu, lxc, atau node' }); return false; }
   if (!VMID_RE.test(vmid || '')) { res.status(400).json({ error: 'VMID tidak valid' }); return false; }
   return true;
 }
@@ -678,22 +678,43 @@ app.post('/api/settings/direct-console/:node/:type/:vmid', requireApiAuth, (req,
 // ---- Protected API -------------------------------------------------------
 app.get('/api/resources', requireApiAuth, async (req, res) => {
   try {
-    const data = await pveRequest('GET', '/cluster/resources?type=vm');
+    const data = await pveRequest('GET', '/cluster/resources');
     const list = (Array.isArray(data) ? data : [])
-      .filter((r) => r && (r.type === 'qemu' || r.type === 'lxc'))
-      .map((r) => ({
-        vmid: r.vmid,
-        name: r.name || `${r.type}-${r.vmid}`,
-        node: r.node,
-        type: r.type,
-        status: r.status,
-        maxcpu: r.maxcpu || 0,
-        maxmem: r.maxmem || 0,
-        uptime: r.uptime || 0,
-        template: r.template ? 1 : 0,
-        directConsole: isDirectConsoleAllowed(r.node, r.type, r.vmid),
-      }))
-      .sort((a, b) => a.vmid - b.vmid);
+      .filter((r) => r && (r.type === 'node' || r.type === 'qemu' || r.type === 'lxc'))
+      .map((r) => {
+        if (r.type === 'node') {
+          return {
+            vmid: 0,
+            name: r.node,
+            node: r.node,
+            type: 'node',
+            status: r.status || 'unknown',
+            maxcpu: r.maxcpu || 0,
+            maxmem: r.maxmem || 0,
+            uptime: r.uptime || 0,
+            template: 0,
+            directConsole: isDirectConsoleAllowed(r.node, 'node', 0),
+          };
+        }
+        return {
+          vmid: r.vmid,
+          name: r.name || `${r.type}-${r.vmid}`,
+          node: r.node,
+          type: r.type,
+          status: r.status,
+          maxcpu: r.maxcpu || 0,
+          maxmem: r.maxmem || 0,
+          uptime: r.uptime || 0,
+          template: r.template ? 1 : 0,
+          directConsole: isDirectConsoleAllowed(r.node, r.type, r.vmid),
+        };
+      })
+      .sort((a, b) => {
+        if (a.type === 'node' && b.type !== 'node') return -1;
+        if (a.type !== 'node' && b.type === 'node') return 1;
+        if (a.type === 'node' && b.type === 'node') return a.node.localeCompare(b.node);
+        return a.vmid - b.vmid;
+      });
     res.json({ data: list });
   } catch (err) {
     sendError(res, err);
@@ -704,6 +725,19 @@ app.get('/api/status/:node/:type/:vmid', requireConsoleApiAuth, async (req, res)
   if (!validateGuest(req, res)) return;
   const { node, type, vmid } = req.params;
   try {
+    if (type === 'node') {
+      const d = await pveRequest('GET', `/nodes/${encodeURIComponent(node)}/status`);
+      return res.json({
+        data: {
+          vmid: 0,
+          node,
+          type: 'node',
+          name: node,
+          status: 'online',
+          uptime: (d && d.uptime) || 0,
+        },
+      });
+    }
     const d = await pveRequest('GET', `/nodes/${encodeURIComponent(node)}/${type}/${vmid}/status/current`);
     res.json({
       data: {
@@ -724,12 +758,11 @@ app.post('/api/console/:node/:type/:vmid/ticket', requireConsoleApiAuth, async (
   if (!validateGuest(req, res)) return;
   const { node, type, vmid } = req.params;
   try {
-    const d = await pveRequest(
-      'POST',
-      `/nodes/${encodeURIComponent(node)}/${type}/${vmid}/vncproxy`,
-      { websocket: 1 }
-    );
-    if (!d || !d.port || !d.ticket) throw Object.assign(new Error('Respons vncproxy tidak lengkap'), { status: 502 });
+    const apiPath = type === 'node'
+      ? `/nodes/${encodeURIComponent(node)}/vncshell`
+      : `/nodes/${encodeURIComponent(node)}/${type}/${vmid}/vncproxy`;
+    const d = await pveRequest('POST', apiPath, { websocket: 1 });
+    if (!d || !d.port || !d.ticket) throw Object.assign(new Error('Respons VNC ticket tidak lengkap'), { status: 502 });
     res.set('Cache-Control', 'no-store');
     res.json({ data: { port: Number(d.port), ticket: d.ticket, node, type, vmid: Number(vmid) } });
   } catch (err) {
@@ -740,6 +773,9 @@ app.post('/api/console/:node/:type/:vmid/ticket', requireConsoleApiAuth, async (
 app.post('/api/power/:node/:type/:vmid/:action', requireConsoleApiAuth, async (req, res) => {
   if (!validateGuest(req, res)) return;
   const { node, type, vmid, action } = req.params;
+  if (type === 'node') {
+    return res.status(400).json({ error: 'Aksi power tidak didukung untuk host Proxmox' });
+  }
   if (!POWER_ACTIONS.has(action)) {
     return res.status(400).json({ error: 'Action harus salah satu dari: start, shutdown, reboot, stop' });
   }
@@ -858,9 +894,11 @@ function bridge(browserWs, { node, type, vmid, port, vncticket, clientIp, sessio
   const target = `${node}/${type}/${vmid}`;
   const sidShort = session.sid ? shortSid(session.sid) : 'none';
   const wsProto = PVE_IS_HTTPS ? 'wss' : 'ws';
+  const wsPath = type === 'node'
+    ? `/api2/json/nodes/${encodeURIComponent(node)}/vncwebsocket`
+    : `/api2/json/nodes/${encodeURIComponent(node)}/${type}/${vmid}/vncwebsocket`;
   const upstreamUrl =
-    `${wsProto}://${PVE_HOST_NO_PROTOCOL}/api2/json/nodes/${encodeURIComponent(node)}/${type}/${vmid}` +
-    `/vncwebsocket?port=${port}&vncticket=${encodeURIComponent(vncticket)}`;
+    `${wsProto}://${PVE_HOST_NO_PROTOCOL}${wsPath}?port=${port}&vncticket=${encodeURIComponent(vncticket)}`;
 
   activeSessions += 1;
   auditLog('INFO', 'CONSOLE_SESSION_OPEN', {

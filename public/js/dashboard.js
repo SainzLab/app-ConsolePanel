@@ -155,10 +155,13 @@
   }
 
   function cardHtml(it) {
-    const running = it.status === 'running';
-    const typeBadge = it.type === 'qemu'
-      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide bg-sky-500/10 text-sky-400 border border-sky-500/20">VM</span>'
-      : '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide bg-violet-500/10 text-violet-400 border border-violet-500/20">LXC</span>';
+    const isNode = it.type === 'node';
+    const running = it.status === 'running' || it.status === 'online';
+    const typeBadge = isNode
+      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide bg-amber-500/15 text-amber-400 border border-amber-500/30">HOST</span>'
+      : it.type === 'qemu'
+        ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide bg-sky-500/10 text-sky-400 border border-sky-500/20">VM</span>'
+        : '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide bg-violet-500/10 text-violet-400 border border-violet-500/20">LXC</span>';
     const tpl = it.template
       ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-800 text-zinc-400 border border-zinc-700">TEMPLATE</span>'
       : '';
@@ -166,7 +169,7 @@
       ? '<span class="relative flex w-2.5 h-2.5"><span class="absolute inline-flex w-full h-full rounded-full bg-emerald-400 opacity-60 animate-ping"></span><span class="relative inline-flex w-2.5 h-2.5 rounded-full bg-emerald-500"></span></span>'
       : '<span class="inline-flex w-2.5 h-2.5 rounded-full bg-zinc-600"></span>';
 
-    const startBtn = !running && !it.template
+    const startBtn = !running && !it.template && !isNode
       ? `<button data-action="start" data-node="${escapeHtml(it.node)}" data-type="${it.type}" data-vmid="${it.vmid}" data-name="${escapeHtml(it.name)}"
             class="start-btn h-9 sm:h-8 px-3 inline-flex items-center gap-1.5 rounded-md border border-emerald-800/60 text-emerald-400 text-xs font-medium hover:bg-emerald-500/10 active:scale-95 transition">
             <i data-lucide="play" class="w-3.5 h-3.5"></i>
@@ -198,11 +201,15 @@
       ? ''
       : `<button type="button" data-node="${escapeHtml(it.node)}" data-type="${it.type}" data-vmid="${it.vmid}" data-name="${escapeHtml(it.name)}"
             class="console-btn h-9 sm:h-8 px-3 inline-flex items-center gap-1.5 rounded-md bg-orange-500 hover:bg-orange-400 active:scale-95 text-white text-xs font-semibold transition">
-            <i data-lucide="monitor" class="w-3.5 h-3.5"></i>Console
+            <i data-lucide="${isNode ? 'terminal' : 'monitor'}" class="w-3.5 h-3.5"></i>${isNode ? 'Shell' : 'Console'}
          </button>`;
 
+    const subtitleHtml = isNode
+      ? `<span class="text-zinc-400">Proxmox Host</span> · <span class="${running ? 'text-emerald-400' : 'text-zinc-500'}">${escapeHtml(it.status)}</span>`
+      : `<span class="text-zinc-400">#${it.vmid}</span> · ${escapeHtml(it.node)} · <span class="${running ? 'text-emerald-400' : 'text-zinc-500'}">${escapeHtml(it.status)}</span>`;
+
     return `
-      <div class="group rounded-xl border border-[#27272a] bg-[#18181b] hover:border-zinc-700 transition p-4 flex flex-col gap-3">
+      <div class="group rounded-xl border ${isNode ? 'border-amber-500/25' : 'border-[#27272a]'} bg-[#18181b] hover:border-zinc-700 transition p-4 flex flex-col gap-3">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-2">
@@ -210,13 +217,13 @@
               <h3 class="text-white font-medium truncate" title="${escapeHtml(it.name)}">${escapeHtml(it.name)}</h3>
             </div>
             <p class="mt-1 text-xs font-mono text-zinc-500">
-              <span class="text-zinc-400">#${it.vmid}</span> · ${escapeHtml(it.node)} · <span class="${running ? 'text-emerald-400' : 'text-zinc-500'}">${escapeHtml(it.status)}</span>
+              ${subtitleHtml}
             </p>
           </div>
           <div class="flex items-center gap-1 shrink-0">${tpl}${typeBadge}</div>
         </div>
         <div class="grid grid-cols-3 gap-2 text-[11px] font-mono text-zinc-500">
-          <div class="flex items-center gap-1"><i data-lucide="cpu" class="w-3.5 h-3.5"></i>${it.maxcpu || '-'} vCPU</div>
+          <div class="flex items-center gap-1"><i data-lucide="cpu" class="w-3.5 h-3.5"></i>${it.maxcpu || '-'} ${isNode ? 'CPU' : 'vCPU'}</div>
           <div class="flex items-center gap-1"><i data-lucide="memory-stick" class="w-3.5 h-3.5"></i>${formatBytes(it.maxmem)}</div>
           <div class="flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i>${running ? formatUptime(it.uptime) : '-'}</div>
         </div>
@@ -229,7 +236,7 @@
 
   function render() {
     const list = filtered();
-    const running = state.items.filter((i) => i.status === 'running').length;
+    const running = state.items.filter((i) => i.status === 'running' || i.status === 'online').length;
     const directCount = state.items.filter((i) => i.directConsole && !i.template).length;
     els.sumTotal.textContent = state.items.length;
     els.sumRunning.textContent = running;
@@ -400,10 +407,11 @@
       const enabled = Boolean(body && body.enabled);
       if (item) item.directConsole = enabled;
       render();
+      const label = type === 'node' ? `Host ${name}` : `${name} (#${vmid})`;
       if (enabled) {
-        toast(`Direct Console ON untuk ${name} (#${vmid})`, 'success');
+        toast(`Direct Console ON untuk ${label}`, 'success');
       } else {
-        toast(`Direct Console OFF untuk ${name} (#${vmid})`, 'info');
+        toast(`Direct Console OFF untuk ${label}`, 'info');
       }
     } catch (err) {
       btn.disabled = false;

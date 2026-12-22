@@ -1,6 +1,6 @@
 services:
   console-panel:
-    build: .
+    image: sainzlab/console-panel:v1
     container_name: proxmox-micro-panel
     restart: unless-stopped
     env_file:

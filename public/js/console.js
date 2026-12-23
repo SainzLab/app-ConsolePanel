@@ -5,7 +5,6 @@ const NODE = decodeURIComponent(parts[1] || '');
 const TYPE = parts[2] || '';
 const VMID = parts[3] || '';
 const IS_QEMU = TYPE === 'qemu';
-const IS_NODE = TYPE === 'node';
 const API_BASE = `${encodeURIComponent(NODE)}/${TYPE}/${VMID}`;
 
 const $ = (id) => document.getElementById(id);
@@ -269,11 +268,11 @@ async function loadGuestInfo() {
     const info = await api('GET', `/api/status/${API_BASE}`);
     guestName = info.name || guestName;
     els.subtitle.textContent = guestName;
-    const roleLabel = IS_NODE ? 'Host Shell' : `${IS_QEMU ? 'VPS' : 'LXC'} Console`;
+    const roleLabel = `${IS_QEMU ? 'VPS' : 'LXC'} Console`;
     document.title = `${guestName} · ${roleLabel} · Sainzlab`;
     return info;
   } catch (err) {
-    els.subtitle.textContent = IS_NODE ? NODE : `${TYPE}/${VMID} @ ${NODE}`;
+    els.subtitle.textContent = `${TYPE}/${VMID} @ ${NODE}`;
     toast(`Gagal membaca status: ${err.message}`, 'error');
     return null;
   }
@@ -292,12 +291,12 @@ async function connect({ checkStatus = true } = {}) {
     if (checkStatus) {
       const info = await loadGuestInfo();
       if (seq !== connectSeq) return;
-      if (info && info.status !== 'running' && info.status !== 'online') {
+      if (info && info.status !== 'running') {
         setStatus('disconnected');
         overlayDisconnected(
-          `${IS_NODE ? 'Host' : (IS_QEMU ? 'VM' : 'Container')} tidak berjalan`,
-          `Status saat ini: ${info.status}. ${IS_NODE ? 'Periksa status node Proxmox.' : 'Nyalakan terlebih dahulu untuk membuka console.'}`,
-          { start: !IS_NODE }
+          `${IS_QEMU ? 'VM' : 'Container'} tidak berjalan`,
+          `Status saat ini: ${info.status}. Nyalakan terlebih dahulu untuk membuka console.`,
+          { start: true }
         );
         return;
       }
@@ -713,25 +712,43 @@ async function sendTextToConsole(rawText) {
   }
 }
 
+async function sendCtrlAltDelConfirmed() {
+  if (!rfb || !IS_QEMU || connectionState !== 'connected') return;
+  const ok = await confirmModal({
+    icon: 'keyboard',
+    title: 'Kirim Ctrl+Alt+Del',
+    text: `Kirim kombinasi Ctrl+Alt+Del ke ${guestName} (#${VMID})? Pada beberapa sistem operasi (seperti Linux), perintah ini dapat langsung me-reboot VM.`,
+    okText: 'Kirim Ctrl+Alt+Del',
+    variant: 'warn',
+  });
+  if (!ok || !rfb || connectionState !== 'connected') return;
+  rfb.sendCtrlAltDel();
+  toast('Ctrl+Alt+Del terkirim.', 'info');
+  rfb.focus();
+}
+
 function init() {
-  if (!['qemu', 'lxc', 'node'].includes(TYPE) || !/^\d+$/.test(VMID) || !NODE) {
+  if (TYPE === 'node') {
     els.title.textContent = 'Console';
-    els.subtitle.textContent = 'URL tidak valid';
+    els.subtitle.textContent = 'Akses dinonaktifkan';
     setStatus('disconnected');
-    overlayDisconnected('URL console tidak valid', 'Format: /console/:node/:type(qemu|lxc|node)/:vmid');
+    overlayDisconnected('Console host dinonaktifkan', 'Akses console/shell untuk node/host Proxmox dinonaktifkan demi keamanan.');
     return;
   }
 
-  els.title.textContent = IS_NODE ? 'Host Shell' : (IS_QEMU ? 'VPS Console' : 'LXC Console');
-  els.subtitle.textContent = IS_NODE ? NODE : `${TYPE}/${VMID} @ ${NODE}`;
+  if (!['qemu', 'lxc'].includes(TYPE) || !/^\d+$/.test(VMID) || !NODE) {
+    els.title.textContent = 'Console';
+    els.subtitle.textContent = 'URL tidak valid';
+    setStatus('disconnected');
+    overlayDisconnected('URL console tidak valid', 'Format: /console/:node/:type(qemu|lxc)/:vmid');
+    return;
+  }
+
+  els.title.textContent = IS_QEMU ? 'VPS Console' : 'LXC Console';
+  els.subtitle.textContent = `${TYPE}/${VMID} @ ${NODE}`;
   if (!IS_QEMU) {
     els.btnCAD.classList.add('hidden');
     if (els.mBtnCAD) els.mBtnCAD.classList.add('hidden');
-  }
-  if (IS_NODE) {
-    [els.btnShutdown, els.btnReboot, els.btnStop, els.mBtnShutdown, els.mBtnReboot, els.mBtnStop]
-      .filter(Boolean)
-      .forEach((el) => el.classList.add('hidden'));
   }
 
   els.btnShutdown.addEventListener('click', () => power('shutdown'));
@@ -754,11 +771,7 @@ function init() {
   if (els.mBtnReconnect) els.mBtnReconnect.addEventListener('click', () => { closeMobileMenu(); reconnect(); });
   if (els.mBtnCAD) els.mBtnCAD.addEventListener('click', () => {
     closeMobileMenu();
-    if (rfb && IS_QEMU) {
-      rfb.sendCtrlAltDel();
-      toast('Ctrl+Alt+Del terkirim.', 'info');
-      rfb.focus();
-    }
+    sendCtrlAltDelConfirmed();
   });
   if (els.mBtnShutdown) els.mBtnShutdown.addEventListener('click', () => { closeMobileMenu(); power('shutdown'); });
   if (els.mBtnReboot) els.mBtnReboot.addEventListener('click', () => { closeMobileMenu(); power('reboot'); });
@@ -848,13 +861,7 @@ function init() {
     }
   }, true);
 
-  els.btnCAD.addEventListener('click', () => {
-    if (rfb && IS_QEMU) {
-      rfb.sendCtrlAltDel();
-      toast('Ctrl+Alt+Del terkirim.', 'info');
-      rfb.focus();
-    }
-  });
+  els.btnCAD.addEventListener('click', sendCtrlAltDelConfirmed);
 
   els.btnReconnect.addEventListener('click', reconnect);
   els.overlayReconnect.addEventListener('click', reconnect);

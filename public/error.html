@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>{{CODE}} — {{TITLE}} | Sainzlab</title>
+  <link rel="icon" type="image/png" href="/image/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/image/logo-128.png" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('console_panel_error_theme');
+        if (saved === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            border: 'hsl(var(--border))',
+            background: 'hsl(var(--background))',
+            foreground: 'hsl(var(--foreground))',
+            primary: {
+              DEFAULT: 'hsl(var(--primary))',
+              foreground: 'hsl(var(--primary-foreground))',
+            },
+            muted: {
+              DEFAULT: 'hsl(var(--muted))',
+              foreground: 'hsl(var(--muted-foreground))',
+            },
+            sainzlab: {
+              DEFAULT: '#F5BA13',
+              400: '#FAD86B',
+              500: '#F5BA13',
+              600: '#D99B00',
+            },
+          },
+          keyframes: {
+            'fade-in-up': {
+              '0%': { opacity: '0', transform: 'translateY(20px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-12px)' },
+            },
+          },
+          animation: {
+            'fade-in-up': 'fade-in-up 0.75s cubic-bezier(0.16, 1, 0.3, 1) both',
+            float: 'float 7s ease-in-out infinite',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --background: 0 0% 100%;
+      --foreground: 222.2 84% 4.9%;
+      --primary: 222.2 47.4% 11.2%;
+      --primary-foreground: 210 40% 98%;
+      --muted: 210 40% 96.1%;
+      --muted-foreground: 215.4 16.3% 46.9%;
+      --border: 214.3 31.8% 91.4%;
+    }
+    .dark {
+      color-scheme: dark;
+      --background: 222.2 84% 4.9%;
+      --foreground: 210 40% 98%;
+      --primary: 210 40% 98%;
+      --primary-foreground: 222.2 47.4% 11.2%;
+      --muted: 217.2 32.6% 17.5%;
+      --muted-foreground: 215 20.2% 65.1%;
+      --border: 217.2 32.6% 17.5%;
+    }
+    body {
+      background-color: hsl(var(--background));
+      color: hsl(var(--foreground));
+    }
+    .delay-100 { animation-delay: 100ms; }
+    .delay-200 { animation-delay: 200ms; }
+    .delay-300 { animation-delay: 300ms; }
+    .delay-400 { animation-delay: 400ms; }
+    .delay-500 { animation-delay: 500ms; }
+    .delay-600 { animation-delay: 600ms; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sainzlab/30">
+  <div class="relative min-h-[100svh] flex flex-col justify-between bg-background text-foreground overflow-hidden">
+    <!-- Ambient Sainzlab Brand Glow -->
+    <div
+      class="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[720px] h-[480px] bg-gradient-to-b from-sainzlab/15 via-sainzlab/5 to-transparent blur-3xl opacity-70 dark:opacity-40"
+      aria-hidden="true"
+    ></div>
+
+    <!-- Header -->
+    <header class="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 md:px-10 flex items-center justify-between border-b border-border/40 animate-fade-in-up delay-100">
+      <a
+        href="/"
+        class="flex items-center gap-3 transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-sainzlab rounded-lg"
+      >
+        <img
+          src="/image/logo-miring-96.png"
+          alt="Sainzlab Logo"
+          class="h-7 sm:h-8 w-auto object-contain select-none"
+          draggable="false"
+        />
+      </a>
+
+      <button
+        id="themeToggle"
+        type="button"
+        title="Ganti tema"
+        aria-label="Ganti tema"
+        class="h-9 w-9 inline-flex items-center justify-center rounded-full border border-border/60 bg-background/60 text-sainzlab hover:bg-muted/60 transition cursor-pointer"
+      >
+        <svg id="iconSun" class="w-4 h-4 hidden dark:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path>
+          <path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path>
+          <path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path>
+          <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <svg id="iconMoon" class="w-4 h-4 block dark:hidden text-zinc-700" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-1 flex flex-col justify-center items-center px-6 py-12 md:py-20 w-full">
+      <div class="relative max-w-5xl mx-auto w-full">
+        <!-- Giant Status Code Watermark -->
+        <div class="absolute inset-0 w-full h-[52vh] pointer-events-none select-none animate-fade-in-up delay-200">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 380 150"
+            aria-hidden="true"
+            class="w-full h-full opacity-[0.045] dark:opacity-[0.035] text-foreground animate-float will-change-transform"
+          >
+            <text
+              x="50%"
+              y="50%"
+              dy="0.355em"
+              text-anchor="middle"
+              fill="currentColor"
+              font-size="184"
+              font-weight="800"
+              letter-spacing="-4"
+              class="font-sans select-none"
+            >{{CODE}}</text>
+          </svg>
+        </div>
+
+        <div class="relative text-center z-[1] pt-12 sm:pt-20 md:pt-24 max-w-2xl mx-auto px-4">
+          <h1 class="mt-2 text-balance text-5xl font-semibold tracking-tight text-primary sm:text-7xl animate-fade-in-up delay-300">
+            {{TITLE}}
+          </h1>
+
+          <p class="mt-5 text-pretty text-lg font-medium text-muted-foreground sm:text-xl/8 animate-fade-in-up delay-400">
+            {{DESCRIPTION}}
+          </p>
+
+          <div class="mt-10 flex flex-col sm:flex-row sm:items-center sm:justify-center gap-y-3 gap-x-4 animate-fade-in-up delay-500">
+            <button
+              id="backBtn"
+              type="button"
+              class="group inline-flex items-center justify-center h-10 px-4 py-2 rounded-md text-sm bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-sainzlab dark:text-zinc-950 dark:hover:bg-sainzlab-400 font-medium shadow-sm hover:shadow-md active:scale-[0.98] transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sainzlab focus-visible:ring-offset-2 cursor-pointer"
+            >
+              <svg
+                class="me-2 ms-0 opacity-60 transition-transform duration-300 ease-out group-hover:-translate-x-1.5"
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m12 19-7-7 7-7"></path>
+                <path d="M19 12H5"></path>
+              </svg>
+              Kembali
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 md:px-10 border-t border-border/40 text-xs text-muted-foreground flex items-center justify-end gap-4 animate-fade-in-up delay-600">
+      <div class="flex items-center gap-2">
+        <p>&copy;<span id="year"></span> Sainzlab | Sainzcloud</p>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    document.getElementById('backBtn').addEventListener('click', function () {
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = '/';
+      }
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', function () {
+      var isDark = document.documentElement.classList.toggle('dark');
+      try {
+        localStorage.setItem('console_panel_error_theme', isDark ? 'dark' : 'light');
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>

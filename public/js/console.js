@@ -132,8 +132,8 @@ async function api(method, url) {
   if (res.status === 401) {
     leaving = true;
     teardown();
-    window.location.href = '/login';
-    throw new Error('Sesi berakhir, silakan login ulang.');
+    window.location.reload();
+    throw new Error('Akses console tidak diizinkan atau sesi berakhir.');
   }
   let body = null;
   try { body = await res.json(); } catch (_) { /* non-json */ }

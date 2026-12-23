@@ -11,6 +11,7 @@
 
 require('dotenv').config({ quiet: true });
 
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
@@ -401,7 +402,7 @@ function requireConsolePageAuth(req, res, next) {
     req.session = { username: 'direct-guest', sid: null, direct: true };
     return next();
   }
-  return res.redirect('/login');
+  return sendErrorPage(res, 403);
 }
 
 function requireConsoleApiAuth(req, res, next) {
@@ -456,6 +457,32 @@ app.use(cookieParser());
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const NOVNC_DIR = path.join(__dirname, 'node_modules', '@novnc', 'novnc');
+const ERROR_TEMPLATE = fs.readFileSync(path.join(PUBLIC_DIR, 'error.html'), 'utf8');
+
+const HTTP_STATUS_PAGES = {
+  403: {
+    code: '403',
+    title: 'Forbidden',
+    description:
+      'Anda belum memiliki izin untuk membuka halaman ini. Hubungi administrator jika menurut Anda ini keliru.',
+  },
+  404: {
+    code: '404',
+    title: 'Not Found',
+    description:
+      'Halaman yang Anda cari tidak ditemukan. Tautannya mungkin sudah berubah, dipindahkan, atau tidak lagi tersedia.',
+  },
+};
+
+function sendErrorPage(res, statusCode = 404) {
+  const meta = HTTP_STATUS_PAGES[statusCode] || HTTP_STATUS_PAGES[404];
+  const html = ERROR_TEMPLATE
+    .replace(/\{\{CODE\}\}/g, meta.code)
+    .replace(/\{\{TITLE\}\}/g, meta.title)
+    .replace(/\{\{DESCRIPTION\}\}/g, meta.description);
+  res.set('Cache-Control', 'no-store');
+  return res.status(Number(meta.code)).type('html').send(html);
+}
 
 // Aset gambar publik (dibutuhkan oleh halaman login & dashboard)
 app.use('/image', express.static(path.join(PUBLIC_DIR, 'image'), { maxAge: '7d', index: false }));
@@ -614,10 +641,10 @@ app.get(['/', '/index.html'], requirePageAuth, (req, res) => {
 app.get('/console/:node/:type/:vmid', requireConsolePageAuth, (req, res) => {
   const { node, type, vmid } = req.params;
   if (type === 'node') {
-    return res.status(403).type('text/plain').send('Console untuk node/host Proxmox dinonaktifkan');
+    return sendErrorPage(res, 403);
   }
   if (!NODE_RE.test(node || '') || !GUEST_TYPES.has(type) || !VMID_RE.test(vmid || '')) {
-    return res.status(400).type('text/plain').send('Parameter console tidak valid');
+    return sendErrorPage(res, 404);
   }
   res.set('Cache-Control', 'no-store');
   res.sendFile(path.join(PUBLIC_DIR, 'console.html'));
@@ -768,6 +795,8 @@ app.post('/api/power/:node/:type/:vmid/:action', requireConsoleApiAuth, async (r
 });
 
 app.use('/api', requireApiAuth, (req, res) => res.status(404).json({ error: 'Not found' }));
+
+app.use((req, res) => sendErrorPage(res, 404));
 
 // Error handler umum
 // eslint-disable-next-line no-unused-vars

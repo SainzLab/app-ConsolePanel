@@ -268,7 +268,7 @@ async function loadGuestInfo() {
     const info = await api('GET', `/api/status/${API_BASE}`);
     guestName = info.name || guestName;
     els.subtitle.textContent = guestName;
-    const roleLabel = `${IS_QEMU ? 'VPS' : 'LXC'} Console`;
+    const roleLabel = `${IS_QEMU ? 'VM' : 'LXC'} Console`;
     document.title = `${guestName} · ${roleLabel} · Sainzlab`;
     return info;
   } catch (err) {
@@ -744,7 +744,7 @@ function init() {
     return;
   }
 
-  els.title.textContent = IS_QEMU ? 'VPS Console' : 'LXC Console';
+  els.title.textContent = IS_QEMU ? 'VM Console' : 'LXC Console';
   els.subtitle.textContent = `${TYPE}/${VMID} @ ${NODE}`;
   if (!IS_QEMU) {
     els.btnCAD.classList.add('hidden');
